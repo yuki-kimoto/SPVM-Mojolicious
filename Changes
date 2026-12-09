@@ -2,7 +2,7 @@ Revision history for SPVM::Mojolicious
 
 0.048 2026-11-18
   [Requirement Changes]
-    - Require SPVM::Go 0.072.
+    - Require SPVM::Go 0.073.
   [Internal Changes]
     - Catch up with latest SPVM::Go.
 0.047 2026-11-18
