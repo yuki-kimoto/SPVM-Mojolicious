@@ -167,49 +167,62 @@ class TestCase::Online {
   # Test concurrent requests using goroutines
   static method go : int () {
     
-    $RESULT = IntList->new;
+    my $result = IntList->new;
+    my $wg = Go->new_wait_group(3);
     
-    Go->go(method : void () {
+    Go->start([$result : IntList, $wg : Go::WaitGroup] method : int () {
       # Request 1: HTTP with query params
-      Go->go(method : void () {
+      Go->go([$result : IntList, $wg : Go::WaitGroup] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
         my $url = "http://httpbin.org/get?foo=bar";
         my $ua = Mojo::UserAgent->new;
         my $ctx = Go::Context->background;
         my $res = $ua->get($ctx, $url)->result;
         
-        $RESULT->push(Fn->contains($res->body, "foo"));
+        $result->push(Fn->contains($res->body, "foo"));
       });
       
       # Request 2: HTTP with different query params
-      Go->go(method : void () {
+      Go->go([$result : IntList, $wg : Go::WaitGroup] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
         my $url = "http://httpbin.org/get?hoge=fuga";
         my $ua = Mojo::UserAgent->new;
         my $ctx = Go::Context->background;
         my $res = $ua->get($ctx, $url)->result;
         
-        $RESULT->push(Fn->contains($res->body, "hoge"));
+        $result->push(Fn->contains($res->body, "hoge"));
       });
       
       # Request 3: HTTPS request
-      Go->go(method : void () {
+      Go->go([$result : IntList, $wg : Go::WaitGroup] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
         my $url = "https://httpbin.org/get";
         my $ua = Mojo::UserAgent->new;
         my $ctx = Go::Context->background;
         $ua->set_max_redirects(20);
         my $res = $ua->get($ctx, $url)->result;
         
-        $RESULT->push($res->code == 200);
+        $result->push($res->code == 200);
       });
+      
+      # Wait for goroutines to finish
+      $wg->wait;
+      
+      return 1;
     });
     
-    # Wait for goroutines to finish
-    Go->gosched;
-    
-    unless (Array->equals_int($RESULT->to_array, [1, 1, 1])) {
+    unless (Array->equals_int($result->to_array, [1, 1, 1])) {
       return 0;
     }
-    
-    $RESULT = undef;
     
     return 1;
   }
