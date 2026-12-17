@@ -15,153 +15,165 @@ class TestCase::Online {
   # Test a simple HTTP GET request
   static method one_get_request : int () {
     
-    my $ua = Mojo::UserAgent->new;
-    my $ctx = Go::Context->background;
-    
-    {
-      my $url = "http://httpbin.org/get";
+    return Go->start(method : int () {
+      my $ua = Mojo::UserAgent->new;
+      my $ctx = Go::Context->background;
       
-      my $res = $ua->get($ctx, $url)->result;
-      
-      unless ($res->code == 200) {
-        return 0;
+      {
+        my $url = "http://httpbin.org/get";
+        
+        my $res = $ua->get($ctx, $url)->result;
+        
+        unless ($res->code == 200) {
+          return 0;
+        }
+        
+        if (Fn->contains($res->body, "httpbin.org")) {
+          return 1;
+        }
       }
       
-      if (Fn->contains($res->body, "httpbin.org")) {
-        return 1;
-      }
-    }
-    
-    return 0;
+      return 0;
+    });
   }
   
   # Test a simple HTTPS GET request (Exercises SSL handshake and shutdown)
   static method one_get_request_https : int () {
     
-    my $ua = Mojo::UserAgent->new;
-    my $ctx = Go::Context->background;
-    
-    {
-      my $url = "https://httpbin.org/get";
+    return Go->start(method : int () {
+      my $ua = Mojo::UserAgent->new;
+      my $ctx = Go::Context->background;
       
-      my $res = $ua->get($ctx, $url)->result;
-      
-      unless ($res->code == 200) {
-        return 0;
+      {
+        my $url = "https://httpbin.org/get";
+        
+        my $res = $ua->get($ctx, $url)->result;
+        
+        unless ($res->code == 200) {
+          return 0;
+        }
+        
+        if (Fn->contains($res->body, "https")) {
+          return 1;
+        }
       }
       
-      if (Fn->contains($res->body, "https")) {
-        return 1;
-      }
-    }
-    
-    return 0;
+      return 0;
+    });
   }
   
   # Test HTTP GET with multiple redirects
   static method one_get_request_redirect : int () {
-
-    my $ua = Mojo::UserAgent->new;
-    my $ctx = Go::Context->background;
     
-    $ua->set_max_redirects(20);
-    
-    {
-      # httpbin.org/redirect/n redirects n times
-      my $url = "http://httpbin.org/redirect/3";
+    return Go->start(method : int () {
+      my $ua = Mojo::UserAgent->new;
+      my $ctx = Go::Context->background;
       
-      my $tx = $ua->get($ctx, $url);
+      $ua->set_max_redirects(20);
       
-      my $res = $tx->result;
-      
-      unless ($res->code == 200) {
-        diag $res->code;
-        diag dump $tx;
-        return 0;
+      {
+        # httpbin.org/redirect/n redirects n times
+        my $url = "http://httpbin.org/redirect/3";
+        
+        my $tx = $ua->get($ctx, $url);
+        
+        my $res = $tx->result;
+        
+        unless ($res->code == 200) {
+          diag $res->code;
+          diag dump $tx;
+          return 0;
+        }
+        
+        if (Fn->contains($res->body, "httpbin.org")) {
+          diag $res->body;
+          return 1;
+        }
       }
       
-      if (Fn->contains($res->body, "httpbin.org")) {
-        diag $res->body;
-        return 1;
-      }
-    }
-    
-    return 0;
+      return 0;
+    });
   }
   
   # Test Keep-Alive behavior without following redirects
   static method test_keep_alive_no_redirect : int () {
     
-    my $ua = Mojo::UserAgent->new;
-    my $ctx = Go::Context->background;
-    
-    {
-      my $url = "http://httpbin.org/redirect/1";
+    return Go->start(method : int () {
+      my $ua = Mojo::UserAgent->new;
+      my $ctx = Go::Context->background;
       
-      my $res = $ua->get($ctx, $url)->result;
-      
-      unless ($res->code == 302) {
-        return 0;
+      {
+        my $url = "http://httpbin.org/redirect/1";
+        
+        my $res = $ua->get($ctx, $url)->result;
+        
+        unless ($res->code == 302) {
+          return 0;
+        }
       }
-    }
-    
-    {
-      my $url = "http://httpbin.org/redirect/1";
       
-      my $res = $ua->get($ctx, $url)->result;
-      
-      unless ($res->code == 302) {
-        return 0;
+      {
+        my $url = "http://httpbin.org/redirect/1";
+        
+        my $res = $ua->get($ctx, $url)->result;
+        
+        unless ($res->code == 302) {
+          return 0;
+        }
       }
-    }
-    
-    return 1;
+      
+      return 1;
+    });
   }
   
   # Test HTTPS with redirects and small body
   static method test_https_tiny : int () {
     
-    my $url = "https://httpbin.org/redirect-to?url=https%3A%2F%2Fhttpbin.org%2Fget";
-    
-    my $ua = Mojo::UserAgent->new;
-    my $ctx = Go::Context->background;
-    
-    $ua->set_max_redirects(20);
-    
-    my $res = $ua->get($ctx, $url)->result;
-    
-    unless ($res->code == 200) {
+    return Go->start(method : int () {
+      my $url = "https://httpbin.org/redirect-to?url=https%3A%2F%2Fhttpbin.org%2Fget";
+      
+      my $ua = Mojo::UserAgent->new;
+      my $ctx = Go::Context->background;
+      
+      $ua->set_max_redirects(20);
+      
+      my $res = $ua->get($ctx, $url)->result;
+      
+      unless ($res->code == 200) {
+        return 0;
+      }
+      
+      if (Fn->contains($res->body, "httpbin.org")) {
+        return 1;
+      }
+      
       return 0;
-    }
-    
-    if (Fn->contains($res->body, "httpbin.org")) {
-      return 1;
-    }
-    
-    return 0;
+    });
   }
   
   # Test HTTP with redirects and small body
   static method test_http_tiny : int () {
     
-    my $url = "http://httpbin.org/get";
-    
-    my $ua = Mojo::UserAgent->new;
-    my $ctx = Go::Context->background;
-    
-    $ua->set_max_redirects(20);
-    
-    my $res = $ua->get($ctx, $url)->result;
-    
-    unless ($res->code == 200) {
+    return Go->start(method : int () {
+      my $url = "http://httpbin.org/get";
+      
+      my $ua = Mojo::UserAgent->new;
+      my $ctx = Go::Context->background;
+      
+      $ua->set_max_redirects(20);
+      
+      my $res = $ua->get($ctx, $url)->result;
+      
+      unless ($res->code == 200) {
+        return 0;
+      }
+      
+      if (Fn->contains($res->body, "httpbin.org")) {
+        return 1;
+      }
+      
       return 0;
-    }
-    
-    if (Fn->contains($res->body, "httpbin.org")) {
-      return 1;
-    }
-    
-    return 0;
+    });
   }
   
   # Test concurrent requests using goroutines
